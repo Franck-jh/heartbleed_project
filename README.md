@@ -1,123 +1,131 @@
-# Heartbleed Box
+# README — heartbleed-box & hb (Defribulator v1.20)
 
-Heartbleed Box est un laboratoire local destiné à illustrer la vulnérabilité
-Heartbleed (CVE-2014-0160) dans une ancienne version d’OpenSSL. Le conteneur
-compile OpenSSL 1.0.1f, démarre un serveur HTTPS de démonstration et sert un
-formulaire de connexion factice. Les scripts du laboratoire permettent ensuite
-d’envoyer une requête locale et d’observer la réponse du serveur.
+> **Cadre d’utilisation :** utilisez cet environnement et l’outil `hb` uniquement sur des systèmes isolés, des laboratoires de test ou des cibles pour lesquelles vous disposez d’une autorisation explicite.
 
-> **Avertissement — laboratoire uniquement**
->
-> L’image utilise volontairement un serveur vulnérable. Ne l’exécutez que dans
-> un environnement isolé et sur votre propre machine. N’exposez pas le port
-> `4433` à un réseau ou à Internet et n’utilisez jamais ces outils contre un
-> système tiers sans autorisation explicite. Utilisez uniquement des
-> identifiants fictifs : une réponse Heartbleed peut contenir des données
-> résiduelles en mémoire.
+`hb` permet de tester et d’exploiter **CVE-2014-0160 (Heartbleed)** afin d’inspecter la mémoire retournée par un service TLS vulnérable et, éventuellement, d’extraire une clé privée RSA.
 
-## Contenu
+Heartbleed est une vulnérabilité de lecture hors limites (*buffer over-read*) affectant les implémentations TLS et DTLS d’OpenSSL 1.0.1 antérieures à 1.0.1g. Elle peut permettre à un attaquant distant d’obtenir des informations sensibles présentes dans la mémoire du processus, notamment des clés privées. [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detail/CVE-2014-0160)
 
-| Fichier | Rôle |
-| --- | --- |
-| `Dockerfile` | Construit l’image avec OpenSSL 1.0.1f et configure le serveur HTTPS sur le port `4433`. |
-| `build.sh` | Construit l’image Docker `heartbleed-box`. |
-| `run.sh` | Démarre le conteneur et publie le port `4433` de l’hôte. Voir la note de sécurité ci-dessous avant de l’utiliser. |
-| `login-form.html` | Formulaire factice servi par le conteneur. |
-| `simulate-post.sh` | Envoie un POST local avec des valeurs de test fournies en arguments. |
-| `exploit.py` | Démonstration Python qui se connecte uniquement à `localhost:4433` et affiche la réponse reçue. |
-| `attack.py` | Outil distinct de test/exploitation TLS, configurable pour différentes cibles. Il n’est pas nécessaire pour suivre le laboratoire local décrit ici. |
-| `name.sh` | Définit le nom de l’image utilisé par les scripts shell. |
+## 1. Charger et démarrer l’archive Docker
 
-Les fichiers `attack.py.bak` et `attack.py.py3-before-hexdump.backup`, s’ils
-sont présents, sont des copies de sauvegarde et ne sont pas requis pour le
-laboratoire.
+### Charger l’image locale
 
-## Prérequis
-
-- Docker avec le moteur et la commande `docker` disponibles.
-- Python 3 pour exécuter `exploit.py`.
-- Un terminal compatible avec les scripts shell (Linux, macOS ou WSL).
-- Le port local `4433` libre.
-
-## Démarrer le laboratoire
-
-Depuis la racine du dépôt, construisez l’image :
-
-```sh
-./build.sh
+```bash
+docker load -i heartbleed-box.tar
 ```
 
-Lancez-la en la liant explicitement à l’interface locale. Cette commande
-prévient l’exposition du port sur les autres interfaces réseau de l’hôte :
+### Vérifier le nom et le tag de l’image chargée
 
-```sh
-docker run --rm -it \
-  -p 127.0.0.1:4433:4433 \
-  --memory=512m --memory-swap=512m \
-  --name heartbleed-box \
-  heartbleed-box
+```bash
+docker images
 ```
 
-Gardez ce terminal ouvert : le serveur tourne au premier plan. Pour l’arrêter,
-utilisez `Ctrl+C`; l’option `--rm` supprime ensuite le conteneur.
+### Démarrer le conteneur
 
-> `run.sh` publie actuellement le port avec `-p 4433:4433`, sans limiter
-> explicitement l’écoute à `127.0.0.1`. Pour ce laboratoire, préférez la
-> commande ci-dessus, particulièrement sur un réseau partagé.
-
-## Effectuer la démonstration
-
-Dans un deuxième terminal, envoyez des valeurs **fictives** au formulaire :
-
-```sh
-./simulate-post.sh demo-user demo-password
+```bash
+./run.sh
 ```
 
-Le script envoie un POST à `https://localhost:4433/submit`. Il peut afficher
-un avertissement lié au certificat autosigné et la réponse du serveur. Les
-arguments de ligne de commande peuvent être conservés dans l’historique du
-shell ou visibles brièvement dans la liste des processus : n’y mettez pas de
-vrais mots de passe.
+### Vérifier que le conteneur tourne et consulter les logs
 
-Vous pouvez aussi ouvrir <https://localhost:4433> dans un navigateur et
-accepter l’avertissement de certificat autosigné **uniquement pour ce
-laboratoire**. Saisissez des valeurs fictives.
-
-Enfin, dans le terminal utilisé pour envoyer le POST, exécutez :
-
-```sh
-python3 exploit.py
+```bash
+docker ps -a
+docker logs -f heartbleed-box
 ```
 
-Le script se connecte à `localhost:4433`, envoie les données de démonstration
-et affiche la réponse reçue. L’observation dépend de l’état mémoire et du
-comportement du serveur : la présence d’identifiants dans la réponse n’est pas
-garantie. N’interprétez pas une réponse vide comme preuve qu’un serveur est
-correctement corrigé.
+### Arrêter et nettoyer le conteneur (optionnel)
 
-## À propos de `attack.py`
+```bash
+docker stop heartbleed-box
+docker rm heartbleed-box
+```
 
-`attack.py` est un outil séparé qui accepte une cible réseau. Il n’est pas
-utilisé par les étapes précédentes et ce README ne fournit pas de procédure
-d’utilisation contre des hôtes distants. Ne l’utilisez que dans un laboratoire
-isolé, sur des systèmes que vous possédez ou pour lesquels vous avez une
-autorisation explicite.
+## 2. Utilisation de `hb`
 
-## Dépannage
+`hb` est un exécutable issu de PyInstaller permettant de tester et d’exploiter CVE-2014-0160 afin d’inspecter la mémoire retournée et de tenter d’extraire une clé privée RSA.
 
-- **Le port est déjà utilisé** : arrêtez le service qui écoute sur `4433` ou
-  libérez ce port avant de démarrer le conteneur.
-- **Échec de connexion dans `exploit.py`** : vérifiez que le conteneur est
-  toujours démarré et que le port est publié sur `127.0.0.1:4433`.
-- **Avertissement du navigateur sur le certificat** : le certificat est
-  autosigné et destiné à la démonstration locale. Ne désactivez pas les
-  vérifications de certificat pour une navigation ordinaire.
-- **Erreur de construction Docker** : vérifiez l’accès au moteur Docker et au
-  réseau nécessaire pour récupérer l’image Ubuntu et le code source OpenSSL.
+### Syntaxe générale
 
-## Contexte et références
+```bash
+./hb <serveur> [options]
+```
 
-Ce dépôt accompagne l’article Synopsys consacré à Heartbleed :
-<https://www.synopsys.com/blogs/software-security/heartbleed-vulnerability-appsec-deep-dive/>.
+### Options disponibles
 
-Le logiciel est distribué sous la licence MIT; voir [`LICENSE`](./LICENSE).
+| Option | Description |
+|---|---|
+| `-h`, `--help` | Affiche l’aide et quitte. |
+| `-p PORT`, `--port=PORT` | Port TCP cible. Défaut : `443`. |
+| `-l LEN`, `--length=LEN` | Taille de la charge mémoire à demander. Défaut : `0x4000`. |
+| `-n NUM`, `--num=NUM` | Nombre de connexions. Défaut : `1`. |
+| `-s`, `--starttls` | Envoie `STARTTLS` pour SMTP, POP, IMAP, FTP, etc. |
+| `-f FILEIN`, `--filein=FILEIN` | Fichier d’entrée contenant des cibles, une par ligne : `IP`, `hôte`, `IP:port` ou `hôte:port`. |
+| `-v`, `--verbose` | Sortie verbeuse. |
+| `-x`, `--hexdump` | Affiche un dump hexadécimal. |
+| `-r RAWOUTFILE`, `--rawoutfile=RAWOUTFILE` | Enregistre les données brutes au format binaire. |
+| `-a ASCIIOUTFILE`, `--asciioutfile=ASCIIOUTFILE` | Enregistre les données ASCII au format texte. |
+| `-d`, `--donotdisplay` | Masque l’affichage des données à l’écran, pratique lors de l’extraction d’une clé. |
+| `-e`, `--extractkey` | Tente d’extraire la clé privée RSA. Nécessite `openssl` et `pyasn1`. |
+
+## 3. Exemples de commandes `hb`
+
+### Test simple sur le conteneur local
+
+Le port mappé est `4433` :
+
+```bash
+./hb ip_du_serveur -p 4433 -v
+```
+
+### Scan avec plusieurs connexions et ajustement de la longueur mémoire
+
+```bash
+./hb ip_du_serveur -p 4433 -l 0x4000 -n 20 -v
+```
+
+### Scan d’une liste de cibles depuis un fichier
+
+Créez un fichier `targets.txt`, par exemple :
+
+```text
+192.168.1.10:4433
+```
+
+Puis lancez :
+
+```bash
+./hb -f targets.txt -n 10 -v
+```
+
+### Test sur un service nécessitant STARTTLS
+
+Exemple avec SMTP :
+
+```bash
+./hb mail.exemple.local -p 25 -s -v
+```
+
+### Sauvegarde des données brutes, ASCII et hexdump
+
+```bash
+./hb ip_du_serveur -p 4433 -n 50 -x -r dump_brut.bin -a dump_ascii.txt
+```
+
+### Extraction de clé privée RSA sans encombrer le terminal
+
+```bash
+./hb ip_du_serveur -p 4433 -n 200 -d -e -r mem_capture.bin
+```
+
+
+### Pour stopper
+
+```bash
+docker stop heartbleed-box
+```
+
+## 5. Références
+
+- [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detail/CVE-2014-0160)
+- [CERT-FR — CERTFR-2014-AVI-156](https://www.cert.cyber.gouv.fr/avis/CERTFR-2014-AVI-156)
+- [CISA — OpenSSL Heartbleed Vulnerability](https://www.cisa.gov/news-events/alerts/2014/04/08/openssl-heartbleed-vulnerability-cve-2014-0160)
