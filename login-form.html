@@ -1,80 +1,607 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connexion — Démo Heartbleed</title>
-<style>
-  body{
-    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
-    background:linear-gradient(135deg,#1e293b,#0f172a);
-    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; color:#e2e8f0;
-  }
-  .card{
-    background:#1e293b; border:1px solid #334155; border-radius:14px;
-    padding:36px 34px; width:340px; box-shadow:0 20px 40px rgba(0,0,0,.4);
-  }
-  h1{font-size:1.3rem; margin:0 0 4px;}
-  p.sub{color:#94a3b8; font-size:.85rem; margin:0 0 24px;}
-  label{display:block; font-size:.8rem; color:#94a3b8; margin-bottom:6px; margin-top:16px;}
-  input{
-    width:100%; padding:10px 12px; border-radius:8px; border:1px solid #334155;
-    background:#0f172a; color:#e2e8f0; font-size:.95rem; box-sizing:border-box;
-  }
-  input:focus{outline:2px solid #ef4444; border-color:#ef4444;}
-  button{
-    margin-top:24px; width:100%; padding:12px; border:none; border-radius:8px;
-    background:#ef4444; color:white; font-weight:700; font-size:.95rem; cursor:pointer;
-  }
-  button:hover{background:#dc2626;}
-  #status{margin-top:16px; font-size:.82rem; text-align:center; min-height:18px;}
-  .ok{color:#22c55e;} .pending{color:#f59e0b;}
-  .target{font-size:.72rem; color:#64748b; text-align:center; margin-top:18px; font-family:monospace;}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d19">
+  <meta name="description" content="Démonstration locale et pédagogique de Heartbleed.">
+  <title>Heartbleed Box — Démonstration locale</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #f4f7ff;
+      --muted: #9ba8bf;
+      --line: rgba(179, 199, 230, .14);
+      --panel: rgba(16, 25, 43, .82);
+      --cyan: #67e8f9;
+      --violet: #a78bfa;
+      --coral: #ff8c78;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 18% 18%, rgba(80, 83, 190, .2), transparent 34rem),
+        radial-gradient(ellipse at 90% 85%, rgba(28, 158, 177, .14), transparent 32rem),
+        #080d19;
+    }
+
+    body::before,
+    body::after {
+      position: fixed;
+      z-index: -1;
+      width: 22rem;
+      height: 22rem;
+      border: 1px solid rgba(103, 232, 249, .08);
+      border-radius: 50%;
+      content: "";
+      pointer-events: none;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+
+    body::before {
+      top: -12rem;
+      left: -9rem;
+      box-shadow: 0 0 100px rgba(103, 232, 249, .08), inset 0 0 80px rgba(103, 232, 249, .04);
+    }
+
+    body::after {
+      right: -14rem;
+      bottom: -14rem;
+      width: 30rem;
+      height: 30rem;
+      border-color: rgba(167, 139, 250, .1);
+      box-shadow: 0 0 120px rgba(167, 139, 250, .08), inset 0 0 100px rgba(167, 139, 250, .04);
+      animation-delay: -5s;
+    }
+
+    .page {
+      width: min(1120px, calc(100% - 48px));
+      min-height: 100vh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 30px 0;
+      animation: appear .7s both;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--ink);
+      font-size: .95rem;
+      font-weight: 750;
+      letter-spacing: .01em;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(103, 232, 249, .3);
+      border-radius: 14px;
+      color: var(--cyan);
+      background: rgba(103, 232, 249, .08);
+      box-shadow: 0 0 28px rgba(103, 232, 249, .1);
+    }
+
+    .brand-mark svg { width: 22px; height: 22px; }
+
+    .local-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #c5d0e3;
+      background: rgba(16, 25, 43, .52);
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .local-tag::before {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 12px rgba(74, 222, 128, .75);
+      content: "";
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+
+    .content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(340px, .82fr);
+      align-items: center;
+      gap: clamp(42px, 8vw, 112px);
+      padding: 30px 0 70px;
+    }
+
+    .intro {
+      animation: appear .8s .08s both;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 22px;
+      color: var(--cyan);
+      font-size: .74rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      width: 28px;
+      height: 1px;
+      background: currentColor;
+      content: "";
+    }
+
+    h1 {
+      max-width: 650px;
+      margin: 0;
+      font-size: clamp(2.8rem, 6vw, 5.2rem);
+      font-weight: 760;
+      letter-spacing: -.065em;
+      line-height: .99;
+    }
+
+    h1 span {
+      display: block;
+      color: transparent;
+      background: linear-gradient(100deg, var(--cyan) 5%, #b4a1ff 82%);
+      background-clip: text;
+      -webkit-background-clip: text;
+    }
+
+    .intro-copy {
+      max-width: 510px;
+      margin: 25px 0 0;
+      color: #afbbce;
+      font-size: 1.04rem;
+      line-height: 1.75;
+    }
+
+    .notice {
+      display: flex;
+      gap: 13px;
+      max-width: 510px;
+      margin-top: 32px;
+      padding: 16px 17px;
+      border: 1px solid rgba(255, 188, 107, .24);
+      border-radius: 15px;
+      color: #f3d9b3;
+      background: rgba(158, 94, 28, .1);
+      font-size: .88rem;
+      line-height: 1.55;
+    }
+
+    .notice svg {
+      flex: 0 0 19px;
+      width: 19px;
+      height: 19px;
+      margin-top: 1px;
+      color: #ffc078;
+    }
+
+    .notice strong {
+      display: block;
+      margin-bottom: 2px;
+      color: #ffe0b6;
+    }
+
+    .authors {
+      margin-top: 35px;
+    }
+
+    .authors-label {
+      margin: 0 0 12px;
+      color: #77869f;
+      font-size: .68rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .author-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .author-list li {
+      padding: 8px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #d7dfed;
+      background: rgba(16, 25, 43, .5);
+      font-size: .82rem;
+    }
+
+    .form-card {
+      position: relative;
+      padding: clamp(25px, 4vw, 37px);
+      overflow: hidden;
+      border: 1px solid rgba(190, 207, 235, .16);
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(22, 33, 54, .94), rgba(13, 20, 35, .92));
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04);
+      animation: appear .8s .18s both;
+    }
+
+    .form-card::before {
+      position: absolute;
+      top: 0;
+      left: 12%;
+      width: 76%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(103, 232, 249, .8), transparent);
+      content: "";
+    }
+
+    .form-heading {
+      margin-bottom: 27px;
+    }
+
+    .form-kicker {
+      margin: 0 0 9px;
+      color: var(--violet);
+      font-size: .7rem;
+      font-weight: 750;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -.035em;
+    }
+
+    .form-description {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+      line-height: 1.55;
+    }
+
+    .field { margin-top: 19px; }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      color: #d9e1ef;
+      font-size: .83rem;
+      font-weight: 650;
+    }
+
+    .input-wrap { position: relative; }
+
+    .input-wrap svg {
+      position: absolute;
+      top: 50%;
+      left: 14px;
+      width: 18px;
+      height: 18px;
+      color: #8190a8;
+      pointer-events: none;
+      transform: translateY(-50%);
+    }
+
+    input {
+      width: 100%;
+      min-height: 49px;
+      padding: 12px 14px 12px 42px;
+      border: 1px solid rgba(179, 199, 230, .17);
+      border-radius: 11px;
+      outline: none;
+      color: var(--ink);
+      background: rgba(5, 10, 20, .52);
+      font: inherit;
+      font-size: .92rem;
+      transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+
+    input::placeholder { color: #64728a; }
+
+    input:focus {
+      border-color: rgba(103, 232, 249, .7);
+      background: rgba(5, 10, 20, .8);
+      box-shadow: 0 0 0 4px rgba(103, 232, 249, .1);
+    }
+
+    .submit-button {
+      display: flex;
+      width: 100%;
+      min-height: 51px;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 25px;
+      border: 0;
+      border-radius: 11px;
+      color: #08111e;
+      background: linear-gradient(100deg, #72e8f2, #a5a1ff);
+      box-shadow: 0 9px 24px rgba(103, 232, 249, .15);
+      cursor: pointer;
+      font: inherit;
+      font-size: .93rem;
+      font-weight: 750;
+      transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+    }
+
+    .submit-button:hover {
+      box-shadow: 0 12px 30px rgba(103, 232, 249, .24);
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    .submit-button:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 3px;
+    }
+
+    .submit-button:disabled {
+      cursor: wait;
+      opacity: .7;
+      transform: none;
+    }
+
+    .submit-button svg { width: 17px; height: 17px; }
+
+    .status {
+      min-height: 24px;
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .status.success { color: #86efac; }
+    .status.error { color: #fca5a5; }
+
+    .endpoint {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin: 18px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      color: #8290a7;
+      font-size: .73rem;
+    }
+
+    .endpoint code {
+      color: #b7c8e3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 0 25px;
+      color: #75839a;
+      font-size: .75rem;
+      animation: appear .8s .28s both;
+    }
+
+    .footer p { margin: 0; }
+
+    @keyframes appear {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes drift {
+      from { transform: translate3d(0, 0, 0) rotate(0); }
+      to { transform: translate3d(22px, 28px, 0) rotate(12deg); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .4; }
+    }
+
+    @media (max-width: 820px) {
+      .content {
+        grid-template-columns: 1fr;
+        gap: 40px;
+        padding-top: 34px;
+      }
+
+      .intro { max-width: 650px; }
+      .form-card { width: min(100%, 560px); }
+    }
+
+    @media (max-width: 520px) {
+      .page { width: min(100% - 32px, 480px); }
+      .topbar { padding: 20px 0; }
+      .brand-mark { width: 38px; height: 38px; }
+      .brand { font-size: .87rem; }
+      .local-tag { padding: 8px 10px; font-size: .59rem; letter-spacing: .08em; }
+      .content { gap: 34px; padding: 26px 0 50px; }
+      h1 { font-size: clamp(2.65rem, 13vw, 4rem); }
+      .intro-copy { font-size: .96rem; }
+      .notice { margin-top: 24px; }
+      .authors { margin-top: 25px; }
+      .author-list { flex-direction: column; align-items: flex-start; }
+      .form-card { padding: 24px 20px; border-radius: 19px; }
+      .footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="card">
-    <h1>🔒 Espace client</h1>
-    <p class="sub">Connectez-vous à votre compte</p>
-    <form id="loginForm">
-      <label for="u">Nom d'utilisateur</label>
-      <input id="u" type="text" placeholder="alice" required>
-      <label for="p">Mot de passe</label>
-      <input id="p" type="password" placeholder="••••••••" required>
-      <button type="submit">Se connecter</button>
-    </form>
-    <div id="status"></div>
-    <div class="target">POST → https://localhost:4433/submit</div>
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Heartbleed Box, accueil">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M12 3 19 6v5c0 4.7-2.9 8-7 10-4.1-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="m9.5 12 1.7 1.7 3.5-3.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span>Heartbleed Box</span>
+      </a>
+      <span class="local-tag">Labo local</span>
+    </header>
+
+    <main class="content">
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">Projet de sensibilisation · CVE-2014-0160</p>
+        <h1 id="page-title">La sécurité<br><span>en pratique.</span></h1>
+        <p class="intro-copy">
+          Une interface de démonstration pour découvrir les enjeux de sécurité
+          autour de Heartbleed dans un environnement local et contrôlé.
+        </p>
+
+        <aside class="notice" aria-label="Avertissement important">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3 22 20H2L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            <path d="M12 9v5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <strong>Simulation uniquement</strong>
+            Saisis des valeurs fictives. N'utilise jamais de vrais identifiants
+            ni les informations d'un compte personnel.
+          </div>
+        </aside>
+
+        <div class="authors">
+          <p class="authors-label">Projet réalisé par</p>
+          <ul class="author-list">
+            <li>Alistaire Vaisse</li>
+            <li>Hanitriniaina RAHARINJATOVO</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="form-card" aria-labelledby="form-title">
+        <header class="form-heading">
+          <p class="form-kicker">Démonstration locale</p>
+          <h2 id="form-title">Simuler une connexion</h2>
+          <p class="form-description">
+            Ce formulaire n'ouvre aucun compte. Il envoie uniquement des données
+            de test au service local.
+          </p>
+        </header>
+
+        <form id="loginForm">
+          <div class="field">
+            <label for="u">Identifiant de démonstration</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <input id="u" name="username" type="text" placeholder="ex. utilisateur-demo" autocomplete="off" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="p">Mot de passe fictif</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <input id="p" name="password" type="password" placeholder="Valeur de test uniquement" autocomplete="new-password" required>
+            </div>
+          </div>
+
+          <button class="submit-button" type="submit">
+            <span>Envoyer la simulation</span>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="endpoint">Requête locale <code>POST /submit</code></p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Heartbleed Box · Démonstration éducative</p>
+      <p>Conçue pour un usage local uniquement</p>
+    </footer>
   </div>
 
-<script>
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const u = document.getElementById('u').value;
-  const p = document.getElementById('p').value;
-  const status = document.getElementById('status');
-  status.textContent = 'Envoi en cours…';
-  status.className = 'pending';
+  <script>
+    const form = document.getElementById('loginForm');
+    const status = document.getElementById('status');
+    const submitButton = form.querySelector('button[type="submit"]');
 
-  const body = new URLSearchParams();
-  body.set('username', u);
-  body.set('password', p);
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      status.textContent = 'Envoi de la simulation…';
+      status.className = 'status';
+      submitButton.disabled = true;
 
-  try {
-    // Même origine (la page est servie par le serveur vulnérable lui-même) :
-    // pas besoin de "no-cors", on envoie juste les identifiants vers /submit.
-    await fetch('/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString()
+      const body = new URLSearchParams(new FormData(form));
+
+      try {
+        const response = await fetch('/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+
+        if (!response.ok) {
+          throw new Error(`Réponse HTTP ${response.status}`);
+        }
+
+        status.textContent = 'Simulation envoyée au service local.';
+        status.className = 'status success';
+      } catch {
+        status.textContent = 'Échec de l’envoi. Vérifie que le service local fonctionne.';
+        status.className = 'status error';
+      } finally {
+        submitButton.disabled = false;
+      }
     });
-    status.textContent = '✔ Identifiants envoyés';
-    status.className = 'ok';
-  } catch (err) {
-    status.textContent = 'Erreur réseau — avez-vous accepté le certificat ? (voir instructions)';
-    status.className = 'pending';
-  }
-});
-</script>
+  </script>
 </body>
 </html>
