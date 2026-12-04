@@ -1,4 +1,4 @@
-# README — heartbleed-box & hb (Defribulator v1.20)
+# README — heartbleed-box
 
 
 > **Cadre d’utilisation :** utilisez cet environnement et l’outil `hb` uniquement sur des systèmes isolés, des laboratoires de test ou des cibles pour lesquelles vous disposez d’une autorisation explicite.
