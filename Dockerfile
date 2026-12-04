@@ -1,25 +1,32 @@
 FROM ubuntu:18.04
 
 RUN apt-get update && \
-    apt-get install -y build-essential git ca-certificates
+    apt-get install -y build-essential git ca-certificates wget \
+    libpcre3-dev zlib1g-dev
 
-RUN git clone --depth 1 --branch OpenSSL_1_0_1f https://github.com/openssl/openssl && \
-    cd openssl && \
-    ./config && \
+RUN git clone --depth 1 --branch OpenSSL_1_0_1f https://github.com/openssl/openssl /usr/src/openssl
+
+RUN wget http://nginx.org/download/nginx-1.14.0.tar.gz && \
+    tar xzf nginx-1.14.0.tar.gz
+
+WORKDIR /nginx-1.14.0
+
+RUN ./configure \
+    --with-http_ssl_module \
+    --with-openssl=/usr/src/openssl \
+    --prefix=/usr/local/nginx && \
     make && \
-    make install_sw
+    make install
 
-WORKDIR /openssl
+WORKDIR /usr/local/nginx
 
-RUN /openssl/apps/openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem \
+RUN /usr/src/openssl/apps/openssl req -x509 -newkey rsa:2048 \
+    -keyout conf/key.pem -out conf/cert.pem \
     -days 365 -nodes -subj "/C=US/ST=NC/L=Chapel Hill/O=Acme/CN=www.example.com"
 
-# Le formulaire de login devient la page d'accueil servie par le serveur.
-COPY login-form.html index.html
+COPY login-form.html html/index.html
+COPY nginx.conf conf/nginx.conf
 
 EXPOSE 4433
 
-# -WWW (majuscules) = mode "serveur de fichiers" : sert les fichiers du
-# répertoire courant (ici /openssl) au lieu de la page de diagnostic par
-# défaut que renvoie -www (minuscules).
-ENTRYPOINT ["/openssl/apps/openssl", "s_server", "-key", "key.pem", "-cert", "cert.pem", "-accept", "4433", "-WWW"]
+CMD ["./sbin/nginx", "-g", "daemon off;"]
