@@ -1,207 +1,220 @@
-# README — heartbleed-box
-
-
-> **Cadre d’utilisation :** utilisez cet environnement et l’outil `hb` uniquement sur des systèmes isolés, des laboratoires de test ou des cibles pour lesquelles vous disposez d’une autorisation explicite.
-
-
-`hb` permet de tester et d’exploiter **CVE-2014-0160 (Heartbleed)** afin d’inspecter la mémoire retournée par un service TLS vulnérable et, éventuellement, d’extraire une clé privée RSA.
-
-
-Heartbleed est une vulnérabilité de lecture hors limites (*buffer over-read*) affectant les implémentations TLS et DTLS d’OpenSSL 1.0.1 antérieures à 1.0.1g. Elle peut permettre à un attaquant distant d’obtenir des informations sensibles présentes dans la mémoire du processus, notamment des clés privées. [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detail/CVE-2014-0160)
-
-
-## 1. Construire et démarrer l’image Docker (LE SERVEUR)
-
-
-### Construire l’image locale
-
-
+# heartbleed-box
+ 
+**Projet pédagogique de sécurité réseau** — environnement de laboratoire pour l'étude de **CVE-2014-0160 (Heartbleed)**, une vulnérabilité historique majeure du protocole TLS/DTLS dans OpenSSL.
+ 
+> ## ⚠️ Cadre d'utilisation — à lire avant toute manipulation
+>
+> Cet environnement et l'outil `hb` sont fournis **exclusivement à des fins pédagogiques et de recherche en sécurité**, dans les conditions suivantes :
+>
+> - Utilisation sur des **systèmes isolés** (conteneurs locaux, labs de formation, environnements sandbox sans accès à des réseaux tiers) ;
+> - Ou sur des cibles pour lesquelles vous disposez d'une **autorisation écrite explicite** (test d'intrusion contractuel, programme de bug bounty, environnement d'entreprise avec accord préalable) ;
+> - Toute utilisation contre des systèmes tiers sans autorisation constitue une infraction pénale dans la plupart des juridictions (en France notamment, articles 323-1 et suivants du Code pénal).
+>
+> Le conteneur Docker fourni ici simule volontairement un serveur TLS vulnérable, **uniquement en local**, pour permettre l'apprentissage sans risque.
+ 
+---
+ 
+## Sommaire
+ 
+1. [Contexte : qu'est-ce que Heartbleed ?](#1-contexte--quest-ce-que-heartbleed-)
+2. [Construire et démarrer le serveur vulnérable (Docker)](#2-construire-et-démarrer-le-serveur-vulnérable-docker)
+3. [Utilisation de l'outil `hb`](#3-utilisation-de-loutil-hb)
+4. [Exemples de commandes commentés](#4-exemples-de-commandes-commentés)
+5. [Références](#5-références)
+ 
+---
+ 
+## 1. Contexte : qu'est-ce que Heartbleed ?
+ 
+Heartbleed est une vulnérabilité de type **lecture hors limites** (*buffer over-read*) qui affecte les implémentations TLS et DTLS d'OpenSSL dans les versions **1.0.1 à 1.0.1f** (corrigée en 1.0.1g, publiée en avril 2014).
+ 
+Le défaut se situe dans l'implémentation de l'extension **Heartbeat** du protocole TLS (RFC 6520) : un client envoie un petit paquet contenant une donnée et une longueur annoncée ; le serveur est censé renvoyer exactement cette donnée. À cause d'une absence de vérification, un attaquant peut annoncer une longueur supérieure à la donnée réellement envoyée, forçant le serveur à renvoyer jusqu'à 64 Ko de mémoire adjacente du processus — mémoire pouvant contenir des clés privées TLS, des identifiants de session, des mots de passe ou d'autres données sensibles.
+ 
+Cette vulnérabilité est intéressante d'un point de vue pédagogique car elle illustre plusieurs concepts fondamentaux :
+- les dangers d'une absence de validation des entrées (longueur déclarée vs longueur réelle) ;
+- l'exploitation de bugs mémoire à distance, sans écriture ni exécution de code arbitraire (contrairement à un débordement de tampon classique) ;
+- l'impact que peut avoir une vulnérabilité dans une bibliothèque largement utilisée (OpenSSL équipait une grande partie des serveurs web à l'époque).
+ 
+Référence officielle : [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detail/CVE-2014-0160)
+ 
+---
+ 
+## 2. Construire et démarrer le serveur vulnérable (Docker)
+ 
+Le conteneur fourni embarque une version volontairement vulnérable d'OpenSSL, isolée dans Docker, pour servir de cible d'entraînement locale.
+ 
+### 2.1 Construire l'image
+ 
 Depuis le répertoire contenant le `Dockerfile` :
-
-
+ 
 ```bash
 docker build -t heartbleed-box:latest .
 ```
-
-
-### Vérifier le nom et le tag de l’image construite
-
-
+ 
+### 2.2 Vérifier l'image construite
+ 
 ```bash
 docker images
 ```
-
-
-### Démarrer le conteneur
-
-
+ 
+### 2.3 Démarrer le conteneur
+ 
 ```bash
 ./run.sh
 ```
-
-#### pour windows : 
-
+ 
+**Sous Windows :**
+ 
 ```bash
-docker run -it --rm -p <ip du serveur>:4433:4433 --memory=512m --memory-swap=512m --name heartbleed-box heartbleed-box:latest
+docker run -it --rm -p <ip_du_serveur>:4433:4433 --memory=512m --memory-swap=512m --name heartbleed-box heartbleed-box:latest
 ```
-
-### Vérifier que le conteneur tourne et consulter les logs
-
-
+ 
+> La limite mémoire (`--memory=512m`) contraint le conteneur, ce qui rend les démonstrations d'extraction plus rapides et stables en lab.
+ 
+### 2.4 Vérifier l'état et les logs
+ 
 ```bash
 docker ps -a
 docker logs -f heartbleed-box
 ```
-
-
-### Arrêter et nettoyer le conteneur (optionnel)
-
-
+ 
+### 2.5 Arrêter et nettoyer (optionnel)
+ 
 ```bash
 docker stop heartbleed-box
 docker rm heartbleed-box
 ```
-
-
-## 2. Utilisation de `hb`
-
-
-`hb` est un exécutable issu de PyInstaller permettant de tester et d’exploiter CVE-2014-0160 afin d’inspecter la mémoire retournée et de tenter d’extraire une clé privée RSA.
-
-
+ 
+---
+ 
+## 3. Utilisation de l'outil `hb`
+ 
+`hb` est un exécutable (compilé via PyInstaller) qui envoie des requêtes Heartbeat TLS forgées vers une cible, afin d'observer si le serveur répond avec des données au-delà de ce qui a été envoyé — signe de vulnérabilité — et, le cas échéant, de rechercher des fragments de clé privée RSA dans la mémoire renvoyée.
+ 
 ### Syntaxe générale
-
-
+ 
 ```bash
 ./hb <serveur> [options]
 ```
-
-#### pour windows :
+ 
+**Sous Windows** (exécution via un conteneur Ubuntu jetable) :
+ 
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb <serveur> [options]
 ```
-
-
+ 
 ### Options disponibles
-
-
+ 
 | Option | Description |
 |---|---|
-| `-h`, `--help` | Affiche l’aide et quitte. |
+| `-h`, `--help` | Affiche l'aide et quitte. |
 | `-p PORT`, `--port=PORT` | Port TCP cible. Défaut : `443`. |
-| `-l LEN`, `--length=LEN` | Taille de la charge mémoire à demander. Défaut : `0x4000`. |
-| `-n NUM`, `--num=NUM` | Nombre de connexions. Défaut : `1`. |
-| `-s`, `--starttls` | Envoie `STARTTLS` pour SMTP, POP, IMAP, FTP, etc. |
-| `-f FILEIN`, `--filein=FILEIN` | Fichier d’entrée contenant des cibles, une par ligne : `IP`, `hôte`, `IP:port` ou `hôte:port`. |
-| `-v`, `--verbose` | Sortie verbeuse. |
-| `-x`, `--hexdump` | Affiche un dump hexadécimal. |
-| `-r RAWOUTFILE`, `--rawoutfile=RAWOUTFILE` | Enregistre les données brutes au format binaire. |
-| `-a ASCIIOUTFILE`, `--asciioutfile=ASCIIOUTFILE` | Enregistre les données ASCII au format texte. |
-| `-d`, `--donotdisplay` | Masque l’affichage des données à l’écran, pratique lors de l’extraction d’une clé. |
-| `-e`, `--extractkey` | Tente d’extraire la clé privée RSA. Nécessite `openssl` et `pyasn1`. |
-
-
-## 3. Exemples de commandes `hb`
-
-
-### Test simple sur le conteneur local
-
-
-Le port mappé est `4433` :
-
-
+| `-l LEN`, `--length=LEN` | Taille de la charge mémoire demandée dans la requête Heartbeat. Défaut : `0x4000` (16 Ko). |
+| `-n NUM`, `--num=NUM` | Nombre de requêtes/connexions successives à envoyer. Défaut : `1`. |
+| `-s`, `--starttls` | Envoie une commande `STARTTLS` avant la négociation TLS — nécessaire pour les protocoles qui démarrent en clair (SMTP, POP, IMAP, FTP…). |
+| `-f FILEIN`, `--filein=FILEIN` | Fichier listant plusieurs cibles, une par ligne (`IP`, `hôte`, `IP:port` ou `hôte:port`). |
+| `-v`, `--verbose` | Sortie verbeuse (détails de la négociation, des paquets envoyés/reçus). |
+| `-x`, `--hexdump` | Affiche la mémoire récupérée sous forme de dump hexadécimal. |
+| `-r RAWOUTFILE`, `--rawoutfile=RAWOUTFILE` | Sauvegarde les données brutes récupérées dans un fichier binaire. |
+| `-a ASCIIOUTFILE`, `--asciioutfile=ASCIIOUTFILE` | Sauvegarde les données imprimables (ASCII) dans un fichier texte. |
+| `-d`, `--donotdisplay` | Supprime l'affichage à l'écran (utile pour des campagnes longues avec beaucoup de connexions). |
+| `-e`, `--extractkey` | Tente de reconstituer une clé privée RSA à partir des fragments mémoire récupérés. Nécessite `openssl` et `pyasn1` installés. |
+ 
+---
+ 
+## 4. Exemples de commandes commentés
+ 
+### 4.1 Test simple sur le conteneur local
+ 
+Vérifie rapidement si le serveur répond de façon anormale (fuite mémoire) sur le port mappé `4433` :
+ 
 ```bash
 ./hb ip_du_serveur -p 4433 -v
 ```
-
-#### pour windows :
+ 
+**Windows :**
 ```bash
-docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb <serveur> ip_du_serveur -p 4433 -v
+docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb ip_du_serveur -p 4433 -v
 ```
-
-
-### Scan avec plusieurs connexions et ajustement de la longueur mémoire
-
-
+ 
+### 4.2 Scan répété avec ajustement de la taille mémoire
+ 
+Envoie 20 requêtes successives en demandant 16 Ko de mémoire à chaque fois, pour augmenter les chances de capturer des données exploitables :
+ 
 ```bash
 ./hb ip_du_serveur -p 4433 -l 0x4000 -n 20 -v
 ```
-#### pour windows :
+ 
+**Windows :**
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb ip_du_serveur -p 4433 -l 0x4000 -n 20 -v
 ```
-
-### Scan d’une liste de cibles depuis un fichier
-
-
-Créez un fichier `targets.txt`, par exemple :
-
-
+ 
+### 4.3 Scan d'une liste de cibles
+ 
+Utile pour tester plusieurs machines de lab en une seule commande. Créez un fichier `targets.txt` :
+ 
 ```text
 192.168.1.10:4433
 ```
-
-
+ 
 Puis lancez :
-
-
+ 
 ```bash
 ./hb -f targets.txt -n 10 -v
 ```
-
-#### pour windows :
+ 
+**Windows :**
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb -f targets.txt -n 10 -v
 ```
-
-
-### Test sur un service nécessitant STARTTLS
-
-
-Exemple avec SMTP :
-
-
+ 
+### 4.4 Test sur un service STARTTLS (ex. SMTP)
+ 
+Pour les protocoles où TLS est négocié après une commande en clair :
+ 
 ```bash
 ./hb mail.exemple.local -p 25 -s -v
 ```
-
-#### pour windows :
+ 
+**Windows :**
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb mail.exemple.local -p 25 -s -v
 ```
-
-
-### Sauvegarde des données brutes, ASCII et hexdump
-
-
+ 
+### 4.5 Sauvegarde des données (brut, ASCII, hexdump)
+ 
+Pour analyser les résultats après coup, sans dépendre de l'affichage terminal :
+ 
 ```bash
 ./hb ip_du_serveur -p 4433 -n 50 -x -r dump_brut.bin -a dump_ascii.txt
 ```
-
-#### pour windows :
+ 
+**Windows :**
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb ip_du_serveur -p 4433 -n 50 -x -r dump_brut.bin -a dump_ascii.txt
 ```
-
-
-### Extraction de clé privée RSA sans encombrer le terminal
-
-
+ 
+### 4.6 Tentative d'extraction de clé privée RSA
+ 
+Multiplie les connexions (`-n 200`) pour maximiser les chances de récupérer des fragments de clé, masque l'affichage (`-d`) pour ne pas noyer le terminal, et conserve une copie brute (`-r`) pour analyse :
+ 
 ```bash
 ./hb ip_du_serveur -p 4433 -n 200 -d -e -r mem_capture.bin
 ```
-
-#### pour windows :
+ 
+**Windows :**
 ```bash
 docker run --rm -it -v "${PWD}:/app" -w /app ubuntu:22.04 ./hb ip_du_serveur -p 4433 -n 200 -d -e -r mem_capture.bin
 ```
-
-
-
-
-## Références
-
-
+ 
+> ℹ️ L'extraction de clé n'est pas garantie : elle dépend de ce qui se trouve en mémoire au moment précis de la requête. C'est normal, dans un lab, de devoir multiplier les tentatives — c'est d'ailleurs ce qui illustre bien le caractère probabiliste de cette classe de vulnérabilité.
+ 
+---
+ 
+## 5. Références
+ 
 - [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detail/CVE-2014-0160)
 - [CERT-FR — CERTFR-2014-AVI-156](https://www.cert.cyber.gouv.fr/avis/CERTFR-2014-AVI-156)
 - [CISA — OpenSSL Heartbleed Vulnerability](https://www.cisa.gov/news-events/alerts/2014/04/08/openssl-heartbleed-vulnerability-cve-2014-0160)
+ 
