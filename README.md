@@ -42,7 +42,7 @@ docker images
 #### pour windows : 
 
 ```bash
-docker run -it --rm -p 0.0.0.0:4433:4433 --memory=512m --memory-swap=512m --name heartbleed-box heartbleed-box:latest
+docker run -it --rm -p <ip du serveur>:4433:4433 --memory=512m --memory-swap=512m --name heartbleed-box heartbleed-box:latest
 ```
 
 ### Vérifier que le conteneur tourne et consulter les logs
