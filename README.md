@@ -109,6 +109,31 @@ Le formulaire envoie ses données à `POST /submit`. Nginx transmet la requête 
 L'application comporte trois pages : l'accueil (`/`), l'explication pédagogique (`/heartbleed/`) et le formulaire (`/demo/`). Le compteur indique une estimation des navigateurs actifs au cours des 60 dernières secondes. Il utilise un identifiant aléatoire temporaire en mémoire, sans conserver d'adresse IP ; ce nombre ne représente pas nécessairement des personnes distinctes.
 
 **Utilisez uniquement des identifiants fictifs.** Le serveur TLS de ce laboratoire est volontairement vulnérable à Heartbleed ; le hachage côté backend ne rend pas sûr l'envoi de vrais mots de passe à travers ce serveur.
+
+### 2.7 Topologie réseau
+
+Le client navigateur accède au service web publié sur le port `4433`. L'opérateur peut aussi lancer `hb` comme client de test contre le serveur vulnérable, uniquement dans le laboratoire isolé. Le backend Python est joignable par Nginx sur le réseau privé créé par Docker Compose ; son port `8000` n'est pas publié sur la machine hôte.
+
+```mermaid
+flowchart LR
+    client["Client normal<br/>Navigateur"]
+    operator["Attaquant / opérateur autorisé<br/>outil hb"]
+    subgraph compose["Docker Compose · laboratoire local"]
+        web["Serveur vulnérable<br/>Nginx + OpenSSL<br/>TLS :4433"]
+        backend["Backend de démonstration<br/>Python · HTTP :8000"]
+    end
+
+    client -->|"HTTPS localhost:4433<br/>pages et formulaire"| web
+    web -->|"HTML, CSS, JavaScript"| client
+    web -->|"POST /submit<br/>GET /api/presence"| backend
+    backend -->|"Réponse texte ou JSON"| web
+    operator -->|"Test TLS Heartbeat<br/>cible du laboratoire uniquement"| web
+    web -.->|"Réponse de test ; le serveur vulnérable<br/>peut exposer des données en mémoire"| operator
+```
+
+Le port hôte `4433` est redirigé vers le port `4433` de Nginx. Les appels au backend passent par le nom de service Compose `backend` ; ils ne sont pas directement accessibles depuis l'hôte.
+
+Le chemin `hb` → serveur est réservé à une démonstration autorisée sur ce laboratoire local ; ne dirigez pas l'outil vers des systèmes tiers.
  
 ---
  
