@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Heartbleed Box — Comprendre la vulnérabilité</title>
+  <link rel="stylesheet" href="/site.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="/">Heartbleed Box</a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <a href="/">Accueil</a>
+        <a href="/heartbleed/" aria-current="page">Heartbleed</a>
+        <a href="/demo/">Démo</a>
+      </nav>
+      <p class="visitor-count">Navigateurs actifs : <strong data-active-visitors>…</strong></p>
+    </header>
+
+    <main class="article">
+      <p class="eyebrow">Explication pédagogique</p>
+      <h1>Comprendre Heartbleed</h1>
+      <p class="lead">
+        Heartbleed (CVE-2014-0160) était un défaut dans l'extension Heartbeat de certaines
+        versions d'OpenSSL. Une validation manquante pouvait faire renvoyer à un pair distant
+        des données supplémentaires présentes dans la mémoire du processus TLS.
+      </p>
+
+      <section class="card">
+        <h2>Pourquoi c'était important</h2>
+        <p>
+          La mémoire d'un serveur peut contenir des informations sensibles utilisées pendant
+          le traitement des connexions. Cette faille illustre pourquoi les longueurs déclarées
+          par un client doivent être vérifiées avant d'accéder aux données.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Ce que montre ce laboratoire</h2>
+        <p>
+          Le conteneur simule un serveur TLS historique vulnérable dans un environnement local.
+          La page de démonstration illustre séparément un envoi de formulaire et un hachage
+          temporaire côté backend ; elle ne crée pas de compte et ne stocke pas de mot de passe.
+        </p>
+      </section>
+
+      <aside class="notice" role="note">
+        <strong>Important :</strong> garde le laboratoire isolé. N'y saisis aucun vrai mot de passe
+        et ne l'expose pas à Internet. Le hachage du formulaire ne protège pas contre Heartbleed.
+      </aside>
+
+      <p><a class="text-link" href="/demo/">Aller à la démonstration <span aria-hidden="true">→</span></a></p>
+    </main>
+
+    <footer class="site-footer">
+      <p>Référence : CVE-2014-0160 · Usage local et pédagogique uniquement.</p>
+    </footer>
+  </div>
+</body>
+</html>

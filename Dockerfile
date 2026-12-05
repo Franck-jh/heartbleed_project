@@ -24,7 +24,9 @@ RUN /usr/src/openssl/apps/openssl req -x509 -newkey rsa:2048 \
     -keyout conf/key.pem -out conf/cert.pem \
     -days 365 -nodes -subj "/C=US/ST=NC/L=Chapel Hill/O=Acme/CN=www.example.com"
 
-COPY login-form.html html/index.html
+COPY index.html app.js site.css html/
+COPY heartbleed/index.html html/heartbleed/index.html
+COPY login-form.html html/demo/index.html
 COPY nginx.conf conf/nginx.conf
 
 EXPOSE 4433

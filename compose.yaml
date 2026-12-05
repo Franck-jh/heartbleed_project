@@ -1,0 +1,16 @@
+services:
+  backend:
+    build: ./backend
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: .
+    image: heartbleed-box:latest
+    depends_on:
+      - backend
+    ports:
+      - "4433:4433"
+    mem_limit: 512m
+    memswap_limit: 512m

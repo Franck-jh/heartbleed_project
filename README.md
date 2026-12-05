@@ -41,49 +41,74 @@ Référence officielle : [NVD — CVE-2014-0160](https://nvd.nist.gov/vuln/detai
  
 ## 2. Construire et démarrer le serveur vulnérable (Docker)
  
-Le conteneur fourni embarque une version volontairement vulnérable d'OpenSSL, isolée dans Docker, pour servir de cible d'entraînement locale.
+La configuration Docker Compose lance le serveur TLS volontairement vulnérable et un backend local de démonstration. Gardez cet environnement sur votre machine et utilisez uniquement des données fictives.
  
 ### 2.1 Construire l'image
  
-Depuis le répertoire contenant le `Dockerfile` :
+Depuis la racine du dépôt :
  
 ```bash
-docker build -t heartbleed-box:latest .
+./build.sh
 ```
+
+Cette commande construit le serveur TLS de laboratoire et le backend local de démonstration.
  
-### 2.2 Vérifier l'image construite
+### 2.2 Vérifier les images construites
  
 ```bash
-docker images
+docker compose images
 ```
  
-### 2.3 Démarrer le conteneur
+### 2.3 Démarrer les services
  
 ```bash
 ./run.sh
 ```
+
+Si vous aviez lancé l'ancienne version avec `docker run`, vérifiez d'abord si son conteneur existe :
+
+```bash
+docker ps -a --filter 'name=^/heartbleed-box$' --format '{{.Names}}'
+```
+
+Si cette commande affiche exactement `heartbleed-box`, arrêtez cet ancien conteneur avec `docker stop heartbleed-box`. Si elle n'affiche rien, il n'y a rien à arrêter : continuez avec `./run.sh`.
+
+Ouvrez ensuite ces pages dans votre navigateur (le certificat TLS local peut afficher un avertissement) :
+
+- Accueil : `https://localhost:4433/`
+- Explication : `https://localhost:4433/heartbleed/`
+- Démonstration : `https://localhost:4433/demo/`
  
 **Sous Windows :**
  
 ```bash
-docker run -it --rm -p <ip_du_serveur>:4433:4433 --memory=512m --memory-swap=512m --name heartbleed-box heartbleed-box:latest
+docker compose up --build
 ```
  
-> La limite mémoire (`--memory=512m`) contraint le conteneur, ce qui rend les démonstrations d'extraction plus rapides et stables en lab.
+> Le service web est limité à 512 Mio de mémoire dans `compose.yaml`.
  
 ### 2.4 Vérifier l'état et les logs
  
 ```bash
-docker ps -a
-docker logs -f heartbleed-box
+docker compose ps
+docker compose logs -f
 ```
  
 ### 2.5 Arrêter et nettoyer (optionnel)
  
 ```bash
-docker stop heartbleed-box
-docker rm heartbleed-box
+docker compose down
 ```
+
+Cette commande arrête et supprime les conteneurs et le réseau Compose ; les images construites restent disponibles.
+
+### 2.6 Pages, compteur et backend de démonstration
+
+Le formulaire envoie ses données à `POST /submit`. Nginx transmet la requête au service Python `backend`, qui calcule un hash `scrypt` avec un sel aléatoire, puis le jette : aucun mot de passe ni hash n'est enregistré et il n'y a pas de véritable authentification.
+
+L'application comporte trois pages : l'accueil (`/`), l'explication pédagogique (`/heartbleed/`) et le formulaire (`/demo/`). Le compteur indique une estimation des navigateurs actifs au cours des 60 dernières secondes. Il utilise un identifiant aléatoire temporaire en mémoire, sans conserver d'adresse IP ; ce nombre ne représente pas nécessairement des personnes distinctes.
+
+**Utilisez uniquement des identifiants fictifs.** Le serveur TLS de ce laboratoire est volontairement vulnérable à Heartbleed ; le hachage côté backend ne rend pas sûr l'envoi de vrais mots de passe à travers ce serveur.
  
 ---
  
